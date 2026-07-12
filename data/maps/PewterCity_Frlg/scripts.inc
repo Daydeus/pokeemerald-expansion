@@ -651,36 +651,36 @@ PewterCity_EventScript_CitySign::
 	msgbox PewterCity_Text_CitySign, MSGBOX_SIGN
 	end
 
-PewterCity_EventScript_RunningShoesAide::
+PewterCity_EventScript_ExpShareAide::
 	lock
 	faceplayer
 	setvar VAR_TEMP_1, 0
-	call PewterCity_EventScript_AideGiveRunningShoes
+	call PewterCity_EventScript_AideGiveExpShare
 	release
 	end
 
-PewterCity_EventScript_RunningShoesAideTriggerTop::
+PewterCity_EventScript_ExpShareAideTriggerTop::
 	lockall
 	setvar VAR_TEMP_1, 1
-	call PewterCity_EventScript_AideGiveRunningShoes
+	call PewterCity_EventScript_AideGiveExpShare
 	releaseall
 	end
 
-PewterCity_EventScript_RunningShoesAideTriggerMid::
+PewterCity_EventScript_ExpShareAideTriggerMid::
 	lockall
 	setvar VAR_TEMP_1, 2
-	call PewterCity_EventScript_AideGiveRunningShoes
+	call PewterCity_EventScript_AideGiveExpShare
 	releaseall
 	end
 
-PewterCity_EventScript_RunningShoesAideTriggerBottom::
+PewterCity_EventScript_ExpShareAideTriggerBottom::
 	lockall
 	setvar VAR_TEMP_1, 3
-	call PewterCity_EventScript_AideGiveRunningShoes
+	call PewterCity_EventScript_AideGiveExpShare
 	releaseall
 	end
 
-PewterCity_EventScript_AideGiveRunningShoes::
+PewterCity_EventScript_AideGiveExpShare::
 	textcolor NPC_TEXT_COLOR_MALE
 	call_if_eq VAR_TEMP_1, 1, PewterCity_EventScript_AideNoticePlayer
 	call_if_eq VAR_TEMP_1, 2, PewterCity_EventScript_AideNoticePlayer
@@ -699,13 +699,13 @@ PewterCity_EventScript_AideGiveRunningShoes::
 	msgbox PewterCity_Text_AskedToDeliverThis
 	textcolor NPC_TEXT_COLOR_NEUTRAL
 	playfanfare MUS_RG_OBTAIN_KEY_ITEM
-	message PewterCity_Text_ReceivedRunningShoesFromAide
+	message PewterCity_Text_ReceivedExpShareFromAide
+	giveitem ITEM_EXP_SHARE, 1
 	waitmessage
 	waitfanfare
-	msgbox PewterCity_Text_SwitchedShoesWithRunningShoes
 	special DisableMsgBoxWalkaway
 	signmsg
-	msgbox PewterCity_Text_ExplainRunningShoes
+	msgbox PewterCity_Text_ExplainExpShare
 	normalmsg
 	call EventScript_RestorePrevTextColor
 	msgbox PewterCity_Text_MustBeGoingBackToLab
@@ -716,10 +716,10 @@ PewterCity_EventScript_AideGiveRunningShoes::
 	call_if_eq VAR_TEMP_1, 3, PewterCity_EventScript_AideExit3
 	delay 30
 	textcolor NPC_TEXT_COLOR_NEUTRAL
-	msgbox PewterCity_Text_RunningShoesLetterFromMom
+	msgbox PewterCity_Text_ExpShareLetterFromMom
 	closemessage
 	removeobject LOCALID_PEWTER_AIDE
-	setflag FLAG_SYS_B_DASH
+	setflag FLAG_EXP_SHARE_ON
 	setvar VAR_MAP_SCENE_PEWTER_CITY, 2
 	return
 
@@ -948,29 +948,25 @@ PewterCity_Text_AskedToDeliverThis::
 	.string "I've been asked to deliver this,\n"
 	.string "so here you go.$"
 
-PewterCity_Text_ReceivedRunningShoesFromAide::
-	.string "{PLAYER} received the\n"
-	.string "RUNNING SHOES from the AIDE.$"
+PewterCity_Text_ReceivedExpShareFromAide::
+	.string "{PLAYER} received the EXP. SHARE from\n"
+	.string "the AIDE.$"
 
-PewterCity_Text_SwitchedShoesWithRunningShoes::
-	.string "{PLAYER} switched shoes with the\n"
-	.string "RUNNING SHOES.$"
-
-PewterCity_Text_ExplainRunningShoes::
-	.string "Press the B Button to run.\n"
-	.string "But only where there's room to run!$"
+PewterCity_Text_ExplainExpShare::
+	.string "The EXP. SHARE allows your whole party\n"
+	.string "to earn experience points, even if they\l"
+	.string "don't participate in the battle!$"
 
 PewterCity_Text_MustBeGoingBackToLab::
-	.string "Well, I must be going back to\n"
-	.string "the LAB.\p"
+	.string "Well, I must be going back to the LAB.\n"
 	.string "Bye-bye!$"
 
-PewterCity_Text_RunningShoesLetterFromMom::
+PewterCity_Text_ExpShareLetterFromMom::
 	.string "There's a letter attached…\p"
 	.string "Dear {PLAYER},\p"
-	.string "Here is a pair of RUNNING SHOES\n"
-	.string "for my beloved challenger.\p"
-	.string "Remember, I'll always cheer for\n"
-	.string "you! Don't ever give up!\p"
+	.string "Here is an EXP. SHARE for my beloved\n"
+	.string "challenger.\p"
+	.string "Remember, I'll always cheer for you!\n"
+	.string "Don't ever give up!\p"
 	.string "From Mom$"
 
