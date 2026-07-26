@@ -490,7 +490,7 @@
 
 // Unused?
 #define FLAG_EXP_SHARE_ON        0x1FF
-#define FLAG_0x200               0x200
+#define FLAG_AUTORUN_ON          0x200
 #define FLAG_0x201               0x201
 #define FLAG_0x202               0x202
 #define FLAG_0x203               0x203

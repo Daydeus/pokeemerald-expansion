@@ -15832,6 +15832,22 @@ const struct ItemInfo gItemsInfo[] =
         .iconPic = gItemIcon_PokeshiDoll,
         .iconPalette = gItemIconPalette_PokeshiDoll,
     },
+
+    [ITEM_RUNNING_SHOES] =
+    {
+        .name = ITEM_NAME("Running Shoes"),
+        .price = 0,
+        .importance = 1,
+        .description = COMPOUND_STRING(
+            "Shoes that allow\n"
+            "for sprinting when\n"
+            "laced tightly."),
+        .pocket = POCKET_KEY_ITEMS,
+        .type = ITEM_USE_BAG_MENU,
+        .fieldUseFunc = ItemUseOutOfBattle_RunningShoes,
+        .iconPic = gItemIcon_RunningShoes,
+        .iconPalette = gItemIconPalette_RunningShoes,
+    },
 };
 
 #undef ITEM_NAME
