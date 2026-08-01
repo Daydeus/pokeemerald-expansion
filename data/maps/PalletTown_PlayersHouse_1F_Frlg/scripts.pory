@@ -92,3 +92,29 @@ PalletTown_PlayersHouse_1F_Text_MovieOnTVGirlOnBrickRoad::
 PalletTown_PlayersHouse_1F_Text_OopsWrongSide::
 	.string "Oops, wrong side…$"
 `
+
+script PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes
+{
+	setvar(VAR_MAP_SCENE_PLAYERS_HOUSE_1F_RUNNING_SHOES, 1)
+	lock
+	playse(SE_PIN)
+	applymovement(LOCALID_PLAYERS_HOUSE_1F_MOM, moves(emote_exclamation_mark))
+	waitmovement(LOCALID_PLAYERS_HOUSE_1F_MOM)
+	delay(60)
+	applymovement(LOCALID_PLAYERS_HOUSE_1F_MOM, moves(walk_right, walk_up, face_player))
+	waitmovement(LOCALID_PLAYERS_HOUSE_1F_MOM)
+	msgbox(
+		"There you are, {PLAYER}! I bought some
+		running shoes for you.")
+	giveitem(ITEM_RUNNING_SHOES, 1)
+	setflag(FLAG_RECEIVED_RUNNING_SHOES)
+	setflag(FLAG_SYS_B_DASH)
+	msgbox(
+		"Be sure to use them responsibly if you
+		go outside.")
+	closemessage
+	applymovement(LOCALID_PLAYERS_HOUSE_1F_MOM, moves(walk_down, walk_left))
+	waitmovement(LOCALID_PLAYERS_HOUSE_1F_MOM)
+	releaseall
+	end
+}

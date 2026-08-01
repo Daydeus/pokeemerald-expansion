@@ -184,3 +184,75 @@ PalletTown_PlayersHouse_1F_Text_MovieOnTVGirlOnBrickRoad::
 PalletTown_PlayersHouse_1F_Text_OopsWrongSide::
 # 93 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
 	.string "Oops, wrong side…$"
+
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes::
+# 98 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	setvar VAR_MAP_SCENE_PLAYERS_HOUSE_1F_RUNNING_SHOES, 1
+# 99 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	lock
+# 100 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	playse SE_PIN
+# 101 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	applymovement LOCALID_PLAYERS_HOUSE_1F_MOM, PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_0
+# 102 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	waitmovement LOCALID_PLAYERS_HOUSE_1F_MOM
+# 103 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	delay 60
+# 104 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	applymovement LOCALID_PLAYERS_HOUSE_1F_MOM, PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_1
+# 105 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	waitmovement LOCALID_PLAYERS_HOUSE_1F_MOM
+# 106 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	msgbox PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Text_0
+# 109 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	giveitem ITEM_RUNNING_SHOES, 1
+# 110 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	setflag FLAG_RECEIVED_RUNNING_SHOES
+# 111 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	setflag FLAG_SYS_B_DASH
+# 112 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	msgbox PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Text_1
+# 115 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	closemessage
+# 116 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	applymovement LOCALID_PLAYERS_HOUSE_1F_MOM, PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_2
+# 117 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	waitmovement LOCALID_PLAYERS_HOUSE_1F_MOM
+# 118 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	releaseall
+	end
+
+
+# 101 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_0:
+# 101 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	emote_exclamation_mark
+	step_end
+
+# 104 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_1:
+# 104 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	walk_right
+# 104 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	walk_up
+# 104 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	face_player
+	step_end
+
+# 116 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Movement_2:
+# 116 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	walk_down
+# 116 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	walk_left
+	step_end
+
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Text_0:
+# 107 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	.string "There you are, {PLAYER}! I bought some\n"
+	.string "running shoes for you.$"
+
+PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes_Text_1:
+# 113 "data/maps/PalletTown_PlayersHouse_1F_Frlg/scripts.pory"
+	.string "Be sure to use them responsibly if you\n"
+	.string "go outside.$"

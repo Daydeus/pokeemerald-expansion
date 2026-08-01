@@ -3,7 +3,6 @@
   "name": "PalletTown_PlayersHouse_1F_Frlg",
   "layout": "LAYOUT_PALLET_TOWN_PLAYERS_HOUSE_1F_FRLG",
   "music": "MUS_RG_PALLET",
-  "region": "REGION_KANTO",
   "region_map_section": "MAPSEC_PALLET_TOWN",
   "requires_flash": false,
   "weather": "WEATHER_NONE",
@@ -62,7 +61,26 @@
       "dest_warp_id": "0"
     }
   ],
-  "coord_events": [],
+  "coord_events": [
+    {
+      "type": "trigger",
+      "x": 9,
+      "y": 2,
+      "elevation": 0,
+      "var": "VAR_MAP_SCENE_PLAYERS_HOUSE_1F_RUNNING_SHOES",
+      "var_value": "0",
+      "script": "PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes"
+    },
+    {
+      "type": "trigger",
+      "x": 10,
+      "y": 3,
+      "elevation": 0,
+      "var": "VAR_MAP_SCENE_PLAYERS_HOUSE_1F_RUNNING_SHOES",
+      "var_value": "0",
+      "script": "PalletTown_PlayersHouse_1F_MomGivesPlayerRunningShoes"
+    }
+  ],
   "bg_events": [
     {
       "type": "sign",
@@ -72,5 +90,6 @@
       "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
       "script": "PalletTown_PlayersHouse_1F_EventScript_TV"
     }
-  ]
+  ],
+  "region": "REGION_KANTO"
 }

@@ -41,42 +41,40 @@ PalletTown_PlayersHouse_2F_FirstWarpIn::
 # 21 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	setvar VAR_MAP_SCENE_PALLET_TOWN_PLAYERS_HOUSE_2F, 1
 # 22 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-	setflag FLAG_SYS_B_DASH
+	end
 # 23 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-	end
+
 # 24 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-
-# 25 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 PalletTown_PlayersHouse_2F_EventScript_NES::
-# 26 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 25 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	msgbox PalletTown_PlayersHouse_2F_Text_PlayedWithNES, MSGBOX_SIGN
+# 26 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+	end
 # 27 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-	end
+
 # 28 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-
-# 29 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 PalletTown_PlayersHouse_2F_EventScript_Sign::
-# 30 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 29 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	msgbox PalletTown_PlayersHouse_2F_Text_PressLRForHelp, MSGBOX_SIGN
-# 31 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 30 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	end
+# 31 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+
 # 32 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
-
-# 33 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 PalletTown_PlayersHouse_2F_Text_PlayedWithNES::
-# 34 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 33 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "{PLAYER} played with the NES.\p"
-# 35 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 34 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "…Okay!\n"
-# 36 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 35 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "It's time to go!$"
-# 37 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 36 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 
-# 38 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 37 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 PalletTown_PlayersHouse_2F_Text_PressLRForHelp::
-# 39 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 38 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "It's a posted notice…\p"
-# 40 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 39 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "If you're confused, ask for HELP!\n"
-# 41 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
+# 40 "data/maps/PalletTown_PlayersHouse_2F_Frlg/scripts.pory"
 	.string "Press the L or R Button!$"
