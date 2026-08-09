@@ -30,6 +30,7 @@
 #include "palette.h"
 #include "pokeball.h"
 #include "pokemon.h"
+#include "pokemon_icon.h"
 #include "pokemon_sprite_visualizer.h"
 #include "pokemon_storage_system.h"
 #include "pokemon_summary_screen.h"
@@ -83,13 +84,20 @@
 #define PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER 17
 #define PSS_LABEL_WINDOW_PORTRAIT_NICKNAME 18 // The upper name
 #define PSS_LABEL_WINDOW_PORTRAIT_SPECIES 19 // The lower name
-#define PSS_LABEL_WINDOW_END 20
+// Background portrait text duplicates (Long Ability Descriptions)
+#define PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK 20
+#define PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK 21 // The upper name
+#define PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK 22 // The lower name
+#define PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS_BACK 23
+#define PSS_LABEL_WINDOW_END 24
 
 // Dynamic fields for the Pokémon Info page
 #define PSS_DATA_WINDOW_INFO_ORIGINAL_TRAINER 0
 #define PSS_DATA_WINDOW_INFO_ID 1
 #define PSS_DATA_WINDOW_INFO_ABILITY 2
 #define PSS_DATA_WINDOW_INFO_MEMO 3
+#define PSS_DATA_WINDOW_ABILITY_LONG_DESCRIPTION 4
+#define PSS_LABEL_WINDOW_PROMPT_ABILITY_INFO 5
 
 // Dynamic fields for the Pokémon Skills page
 #define PSS_DATA_WINDOW_SKILLS_HELD_ITEM 0
@@ -111,8 +119,9 @@ enum
     SPRITE_ARR_ID_MON,
     SPRITE_ARR_ID_BALL,
     SPRITE_ARR_ID_STATUS,
-    SPRITE_ARR_ID_TYPE, // 2 for mon types, 5 for move types(4 moves and 1 to learn), used interchangeably, because mon types and move types aren't shown on the same screen
-    SPRITE_ARR_ID_MOVE_SELECTOR1 = SPRITE_ARR_ID_TYPE + TYPE_ICON_SPRITE_COUNT, // 10 sprites that make up the selector
+    SPRITE_ARR_ID_TYPE, // 5 for move types(4 moves and 1 to learn)
+    SPRITE_ARR_ID_MON_TYPE = SPRITE_ARR_ID_TYPE + TYPE_ICON_SPRITE_COUNT, // 2 for mon types, separated out to use a different priority (Long Ability Descriptions)
+    SPRITE_ARR_ID_MOVE_SELECTOR1 = SPRITE_ARR_ID_MON_TYPE + 2, // 10 sprites that make up the selector
     SPRITE_ARR_ID_MOVE_SELECTOR2 = SPRITE_ARR_ID_MOVE_SELECTOR1 + MOVE_SELECTOR_SPRITES_COUNT,
     SPRITE_ARR_ID_COUNT = SPRITE_ARR_ID_MOVE_SELECTOR2 + MOVE_SELECTOR_SPRITES_COUNT
 };
@@ -166,8 +175,11 @@ static EWRAM_DATA struct PokemonSummaryScreenData
         u32 OTID; // 0x48
         enum Type teraType;
         u8 mintNature;
+        u8 isLADOpen:1; // Is the Long Ability Description window open (Long Ability Descriptions)
+        u8 abilityIconSpriteActive:1;
+        u8 abilityIconSpriteId;
     } summary;
-    u16 bgTilemapBuffers[PSS_PAGE_COUNT][2][0x400];
+    u16 bgTilemapBuffers[PSS_PAGE_COUNT + PSS_EFFECT_COUNT][2][0x400];
     u8 mode;
     u8 skillsPageMode;
     bool8 isBoxMon;
@@ -340,6 +352,21 @@ static struct BoxPokemon *GetCurrentBoxmon(void);
 
 #define IS_MOVE_PAGE(page) (page == PSS_PAGE_BATTLE_MOVES || page == PSS_PAGE_CONTEST_MOVES)
 
+// Long Ablity Descriptions
+static void ShowAbilityDescription(void);
+static void Task_ShowAbilityDescription(u8);
+static void PrintMonAbilityLongDescriptionWindow(void); // Generates the window for displaying long ability descriptions
+static void PrintMonAbilityLongDescriptionText(void); // Generates the text for the long ability descriptions window
+static void CloseAbilityLongDescription(void); // clears and closes the long ability descriptions window
+// The portrait text uses duplicated text so that different priorities can be used.
+// There are limited priorities available and the other pages take up the others.
+// A lower priority is used so that the long ability descriptions window can overlap it,
+// but the higher priority is also used since it's not affected by the other pages using that priority layer when they are called.
+static void HidePortraitInfoFront(void); // Hides the foreground portrait text
+static void HidePortraitInfoBack(void); // Hides the background portrait text
+static void PrintMonAbilityInfoPrompt(void);
+static u8 CreateMonAbilityIcon(struct Pokemon *);
+
 static const struct BgTemplate sBgTemplates[] =
 {
     {
@@ -503,22 +530,22 @@ static const struct WindowTemplate sSummaryTemplate[] =
         .baseBlock = 137,
     },
     [PSS_LABEL_WINDOW_POKEMON_INFO_RENTAL] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 11,
         .tilemapTop = 4,
-        .width = 18,
+        .width = 11, // Fixed text, trimmed size (Long Ability Descriptions)
         .height = 2,
         .paletteNum = 6,
-        .baseBlock = 137,
+        .baseBlock = 250,
     },
     [PSS_LABEL_WINDOW_POKEMON_INFO_TYPE] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 11,
         .tilemapTop = 6,
-        .width = 18,
+        .width = 4, // Fixed text, trimmed size (Long Ability Descriptions)
         .height = 2,
         .paletteNum = 6,
-        .baseBlock = 173,
+        .baseBlock = 272,
     },
     [PSS_LABEL_WINDOW_POKEMON_SKILLS_STATS_LEFT] = {
         .bg = 0,
@@ -610,45 +637,100 @@ static const struct WindowTemplate sSummaryTemplate[] =
         .paletteNum = 6,
         .baseBlock = 431,
     },
+    // Lower priority background duplicates of the Portrait windows (Long Ability Descriptions)
+    [PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK] = {
+        .bg = 2,
+        .tilemapLeft = 1,
+        .tilemapTop = 2,
+        .width = 5,
+        .height = 2,
+        .paletteNum = 7,
+        .baseBlock = 280,
+    },
+    [PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK] = {
+        .bg = 2,
+        .tilemapLeft = 1,
+        .tilemapTop = 12,
+        .width = 9,
+        .height = 2,
+        .paletteNum = 6,
+        .baseBlock = 290,
+    },
+    [PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK] = {
+        .bg = 2,
+        .tilemapLeft = 1,
+        .tilemapTop = 14,
+        .width = 9,
+        .height = 4,
+        .paletteNum = 6,
+        .baseBlock = 308,
+    },
+        [PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS_BACK] = {
+        .bg = 2,
+        .tilemapLeft = 0,
+        .tilemapTop = 18,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 6,
+        .baseBlock = 320,
+    },
     [PSS_LABEL_WINDOW_END] = DUMMY_WIN_TEMPLATE
 };
 static const struct WindowTemplate sPageInfoTemplate[] =
 {
     [PSS_DATA_WINDOW_INFO_ORIGINAL_TRAINER] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 11,
         .tilemapTop = 4,
         .width = 11,
         .height = 2,
         .paletteNum = 6,
-        .baseBlock = 467,
+        .baseBlock = 344,
     },
     [PSS_DATA_WINDOW_INFO_ID] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 22,
         .tilemapTop = 4,
         .width = 7,
         .height = 2,
         .paletteNum = 6,
-        .baseBlock = 489,
+        .baseBlock = 366,
     },
     [PSS_DATA_WINDOW_INFO_ABILITY] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 11,
         .tilemapTop = 9,
         .width = 18,
         .height = 4,
         .paletteNum = 6,
-        .baseBlock = 503,
+        .baseBlock = 380,
     },
     [PSS_DATA_WINDOW_INFO_MEMO] = {
-        .bg = 0,
+        .bg = 2,
         .tilemapLeft = 11,
         .tilemapTop = 14,
         .width = 18,
         .height = 6,
         .paletteNum = 6,
-        .baseBlock = 575,
+        .baseBlock = 452,
+    },
+        [PSS_LABEL_WINDOW_PROMPT_ABILITY_INFO] = {
+        .bg = 2,
+        .tilemapLeft = 24,
+        .tilemapTop = 9,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 560,
+    },
+    [PSS_DATA_WINDOW_ABILITY_LONG_DESCRIPTION] = {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 4,
+        .width = 17,
+        .height = 16,
+        .paletteNum = 6,
+        .baseBlock = 570,
     },
 };
 static const struct WindowTemplate sPageSkillsTemplate[] =
@@ -777,6 +859,7 @@ static const u8 *const sRelearnTexts[MOVE_RELEARNER_COUNT] =
     [MOVE_RELEARNER_TUTOR_MOVES] =    COMPOUND_STRING("{START_BUTTON} RELEARN TUTOR"),
 };
 
+static const u8 sText_Ability_Info[] = _("{R_BUTTON} INFO");
 static const u8 sMemoNatureTextColor[] = _("{COLOR LIGHT_RED}{SHADOW GREEN}");
 static const u8 sMemoMiscTextColor[] = _("{COLOR WHITE}{SHADOW DARK_GRAY}"); // This is also affected by palettes, apparently
 static const u8 sStatsLeftColumnLayout[] = _("{DYNAMIC 0}/{DYNAMIC 1}\n{DYNAMIC 2}\n{DYNAMIC 3}");
@@ -859,6 +942,25 @@ static const struct OamData sOamData_MoveTypes =
     .paletteNum = 0,
     .affineParam = 0,
 };
+
+// Separated Type sprites using lower priority for the Pokemon Types window (Long Ability Descriptions)
+static const struct OamData sOamData_MonTypes =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x16),
+    .tileNum = 0,
+    .priority = 3,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
 static const union AnimCmd sSpriteAnim_TypeNone[] = {
     ANIMCMD_FRAME(TYPE_NONE * 8, 0, FALSE, FALSE),
     ANIMCMD_END
@@ -1003,6 +1105,14 @@ const struct SpriteTemplate gSpriteTemplate_MoveTypes =
     .tileTag = TAG_MOVE_TYPES,
     .paletteTag = TAG_MOVE_TYPES,
     .oam = &sOamData_MoveTypes,
+    .anims = sSpriteAnimTable_MoveTypes,
+};
+// Separated Type sprites using lower priority for the Pokemon Types window (Long Ability Descriptions)
+const struct SpriteTemplate gSpriteTemplate_MonTypes =
+{
+    .tileTag = TAG_MOVE_TYPES,
+    .paletteTag = TAG_MOVE_TYPES,
+    .oam = &sOamData_MonTypes,
     .anims = sSpriteAnimTable_MoveTypes,
 };
 
@@ -1457,43 +1567,47 @@ static bool8 DecompressGraphics(void)
         sMonSummaryScreen->switchCounter++;
         break;
     case 3:
-        DecompressDataWithHeaderWram(gSummaryPage_Skills_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_SKILLS][1]);
+        DecompressDataWithHeaderWram(gSummaryScreen_InfoEffect_Ability_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_COUNT + PSS_EFFECT_ABILITY_LONG_DESC][1]);
         sMonSummaryScreen->switchCounter++;
         break;
     case 4:
-        DecompressDataWithHeaderWram(gSummaryPage_BattleMoves_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_BATTLE_MOVES][1]);
+        DecompressDataWithHeaderWram(gSummaryPage_Skills_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_SKILLS][1]);
         sMonSummaryScreen->switchCounter++;
         break;
     case 5:
-        DecompressDataWithHeaderWram(gSummaryPage_ContestMoves_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_CONTEST_MOVES][1]);
+        DecompressDataWithHeaderWram(gSummaryPage_BattleMoves_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_BATTLE_MOVES][1]);
         sMonSummaryScreen->switchCounter++;
         break;
     case 6:
+        DecompressDataWithHeaderWram(gSummaryPage_ContestMoves_Tilemap, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_CONTEST_MOVES][1]);
+        sMonSummaryScreen->switchCounter++;
+        break;
+    case 7:
         LoadPalette(gSummaryScreen_Pal, BG_PLTT_ID(0), 8 * PLTT_SIZE_4BPP);
         LoadPalette(&gPPTextPalette, BG_PLTT_ID(8) + 1, PLTT_SIZEOF(16 - 1));
         sMonSummaryScreen->switchCounter++;
         break;
-    case 7:
+    case 8:
         LoadCompressedSpriteSheet(&gSpriteSheet_MoveTypes);
         sMonSummaryScreen->switchCounter++;
         break;
-    case 8:
+    case 9:
         LoadCompressedSpriteSheet(&sMoveSelectorSpriteSheet);
         sMonSummaryScreen->switchCounter++;
         break;
-    case 9:
+    case 10:
         LoadCompressedSpriteSheet(&sStatusIconsSpriteSheet);
         sMonSummaryScreen->switchCounter++;
         break;
-    case 10:
+    case 11:
         LoadSpritePalette(&sStatusIconsSpritePalette);
         sMonSummaryScreen->switchCounter++;
         break;
-    case 11:
+    case 12:
         LoadSpritePalette(&sMoveSelectorSpritePal);
         sMonSummaryScreen->switchCounter++;
         break;
-    case 12:
+    case 13:
         LoadPalette(gMoveTypes_Pal, OBJ_PLTT_ID(13), 3 * PLTT_SIZE_4BPP);
         LoadCompressedSpriteSheet(&gSpriteSheet_CategoryIcons);
         LoadSpritePalette(&gSpritePal_CategoryIcons);
@@ -1573,6 +1687,7 @@ static bool8 ExtractMonDataToSummaryStruct(struct Pokemon *mon)
         sum->ribbonCount = GetMonData(mon, MON_DATA_RIBBON_COUNT);
         sum->teraType = GetMonData(mon, MON_DATA_TERA_TYPE);
         sum->isShiny = GetMonData(mon, MON_DATA_IS_SHINY);
+        sum->isLADOpen = FALSE;
         return TRUE;
     }
     sMonSummaryScreen->switchCounter++;
@@ -1597,6 +1712,7 @@ static void SetDefaultTilemaps(void)
         SetBgTilemapBuffer(2, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_BATTLE_MOVES][0]);
         ChangeBgX(2, 0x10000, BG_COORD_ADD);
         ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES);
+        ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK);
         ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS);
     }
 
@@ -1819,6 +1935,23 @@ static void Task_HandleInput(u8 taskId)
             StopPokemonAnimations();
             PlaySE(SE_SELECT);
             BeginCloseSummaryScreen(taskId);
+        }
+        else if (JOY_NEW(R_BUTTON)) // R means increase. Level -> Egg -> TM -> Tutor
+        {
+            if (sMonSummaryScreen->currPageIndex == PSS_PAGE_INFO && !sMonSummaryScreen->summary.isEgg)
+            {
+                if (!sMonSummaryScreen->summary.isLADOpen)
+                {
+                    PlaySE(SE_SELECT);
+                    ShowAbilityDescription();
+                }
+                else
+                {
+                    PlaySE(SE_SELECT);
+                    CloseAbilityLongDescription();
+                    PrintMonInfo();
+                }
+            }
         }
         else if (DEBUG_POKEMON_SPRITE_VISUALIZER && JOY_NEW(SELECT_BUTTON) && !gMain.inBattle)
         {
@@ -2074,6 +2207,8 @@ static void Task_ChangeSummaryMon(u8 taskId)
         SetTypeIcons();
         break;
     case 10:
+        if (sMonSummaryScreen->currPageIndex == PSS_PAGE_INFO)
+            CloseAbilityLongDescription();
         PrintMonInfo();
         break;
     case 11:
@@ -2164,6 +2299,7 @@ static void ChangePage(u8 taskId, s8 delta)
     struct PokeSummary *summary = &sMonSummaryScreen->summary;
     s16 *data = gTasks[taskId].data;
     u32 currPageIndex;
+    bool32 hidingLongDecription = FALSE;
 
     if (summary->isEgg)
         return;
@@ -2172,6 +2308,12 @@ static void ChangePage(u8 taskId, s8 delta)
     else if (delta == 1 && sMonSummaryScreen->currPageIndex == sMonSummaryScreen->maxPageIndex)
         return;
 
+    PrintMonAbilityInfoPrompt(); // Clears the ability info prompt
+    if (sMonSummaryScreen->currPageIndex == PSS_PAGE_INFO)
+    {
+        CloseAbilityLongDescription();
+        hidingLongDecription = TRUE;
+    }
     PlaySE(SE_SELECT);
     ClearPageWindowTilemaps(sMonSummaryScreen->currPageIndex);
     currPageIndex = sMonSummaryScreen->currPageIndex += delta;
@@ -2183,7 +2325,10 @@ static void ChangePage(u8 taskId, s8 delta)
     CreateTextPrinterTask(currPageIndex);
     HidePageSpecificSprites();
 
-    if (currPageIndex == PSS_PAGE_SKILLS
+    if (hidingLongDecription)
+        PrintMonInfo(); // Refreshes the portrait window if the Long Ability Description window was closed
+
+        if (currPageIndex == PSS_PAGE_SKILLS
         || (currPageIndex + delta) == PSS_PAGE_SKILLS)
     {
         struct Pokemon *mon = &sMonSummaryScreen->currentMon;
@@ -2285,6 +2430,13 @@ static void PssScrollLeftEnd(u8 taskId) // display left
         SetBgTilemapBuffer(data[1], sMonSummaryScreen->bgTilemapBuffers[sMonSummaryScreen->currPageIndex - 1][0]);
         ChangeBgX(data[1], 0x10000, BG_COORD_SET);
     }
+
+    if (sMonSummaryScreen->currPageIndex == PSS_PAGE_INFO)
+    {
+        PrintInfoPageText(); // Refreshes the info window text since it is on BG2 (Long Ability Descriptions)
+        ScheduleBgCopyTilemapToVram(2);
+    }
+
     ShowBg(1);
     ShowBg(2);
     sMonSummaryScreen->bgDisplayOrder ^= 1;
@@ -3193,8 +3345,11 @@ static void PrintTextOnWindowToFit(u8 windowId, const u8 *string, u8 x, u8 y, u8
 static void PrintMonInfo(void)
 {
     FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER, PIXEL_FILL(0));
+    FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK, PIXEL_FILL(0));
     FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME, PIXEL_FILL(0));
+    FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK, PIXEL_FILL(0));
     FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_SPECIES, PIXEL_FILL(0));
+    FillWindowPixelBuffer(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK, PIXEL_FILL(0));
     if (!sMonSummaryScreen->summary.isEgg)
         PrintNotEggInfo();
     else
@@ -3217,18 +3372,22 @@ static void PrintNotEggInfo(void)
         if (!IsMonShiny(mon))
         {
             PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER, gStringVar1, 0, 1, 0, 1);
+            PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK, gStringVar1, 0, 1, 0, 1);
             SetMonPicBackgroundPalette(FALSE);
         }
         else
         {
             PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER, gStringVar1, 0, 1, 0, 7);
+            PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK, gStringVar1, 0, 1, 0, 7);
             SetMonPicBackgroundPalette(TRUE);
         }
         PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER);
+        PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK);
     }
     else
     {
         ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER);
+        ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK);
         if (!IsMonShiny(mon))
             SetMonPicBackgroundPalette(FALSE);
         else
@@ -3238,22 +3397,38 @@ static void PrintNotEggInfo(void)
     ConvertIntToDecimalStringN(gStringVar2, summary->level, STR_CONV_MODE_LEFT_ALIGN, 3);
     StringAppend(gStringVar1, gStringVar2);
     PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_SPECIES, gStringVar1, 24, 17, 0, 1);
+    PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK, gStringVar1, 24, 17, 0, 1);
     GetMonNickname(mon, gStringVar1);
     PrintTextOnWindowToFitPx(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME, gStringVar1, 0, 1, 0, 1, WindowWidthPx(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME) - 9);
+    PrintTextOnWindowToFitPx(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK, gStringVar1, 0, 1, 0, 1, WindowWidthPx(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK) - 9);
     PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_SPECIES, gText_Slash, 0, 1, 0, 1);
+    PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK, gText_Slash, 0, 1, 0, 1);
     PrintTextOnWindowToFitPx(PSS_LABEL_WINDOW_PORTRAIT_SPECIES, GetSpeciesName(summary->species2), 6, 1, 0, 1, WindowWidthPx(PSS_LABEL_WINDOW_PORTRAIT_SPECIES) - 9);
+    PrintTextOnWindowToFitPx(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK, GetSpeciesName(summary->species2), 6, 1, 0, 1, WindowWidthPx(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK) - 9);
     PrintGenderSymbol(mon, summary->species2);
     PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME);
+    PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK);
     PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES);
+    PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK);
+    if (sMonSummaryScreen->summary.ailment != AILMENT_NONE)
+    {
+        // Refresh the status window (Long Ability Descriptions)
+        PrintTextOnWindow(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS, gText_Status, 2, 1, 0, 1);
+        PutWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS);
+    }
 }
 
 static void PrintEggInfo(void)
 {
     GetMonNickname(&sMonSummaryScreen->currentMon, gStringVar1);
     PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME, gStringVar1, 0, 1, 0, 1);
+    PrintTextOnWindow(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK, gStringVar1, 0, 1, 0, 1);
     PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME);
+    PutWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK);
     ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK);
     ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK);
 }
 
 static void PrintGenderSymbol(struct Pokemon *mon, enum Species species)
@@ -3391,6 +3566,7 @@ static void ClearPageWindowTilemaps(u8 page)
             ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_INFO_RENTAL);
         ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_INFO_TYPE);
         ClearWindowTilemap(PSS_LABEL_WINDOW_PROMPT_RELEARN);
+        HidePortraitInfoBack();
         break;
     case PSS_PAGE_SKILLS:
         ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATS_LEFT);
@@ -3399,6 +3575,7 @@ static void ClearPageWindowTilemaps(u8 page)
         if (ShouldShowIvEvPrompt())
             ClearWindowTilemap(PSS_LABEL_WINDOW_PROMPT_UTILITY);
         ClearWindowTilemap(PSS_LABEL_WINDOW_PROMPT_RELEARN);
+        HidePortraitInfoBack();
         break;
     case PSS_PAGE_BATTLE_MOVES:
         if (sMonSummaryScreen->mode == SUMMARY_MODE_SELECT_MOVE)
@@ -3471,6 +3648,7 @@ static void PrintInfoPageText(void)
 {
     if (sMonSummaryScreen->summary.isEgg)
     {
+        PrintMonAbilityInfoPrompt(); // Clears the info prompt if it's an egg
         PrintEggOTName();
         PrintEggOTID();
         PrintEggState();
@@ -3482,6 +3660,7 @@ static void PrintInfoPageText(void)
         PrintMonOTID();
         PrintMonAbilityName();
         PrintMonAbilityDescription();
+        PrintMonAbilityInfoPrompt();
         BufferMonTrainerMemo();
         PrintMonTrainerMemo();
     }
@@ -4331,10 +4510,16 @@ static void CreateMoveTypeIcons(void)
 {
     u8 i;
 
-    for (i = SPRITE_ARR_ID_TYPE; i < SPRITE_ARR_ID_TYPE + TYPE_ICON_SPRITE_COUNT; i++)
+    for (i = SPRITE_ARR_ID_TYPE; i < SPRITE_ARR_ID_MON_TYPE + 2; i++)
     {
         if (sMonSummaryScreen->spriteIds[i] == SPRITE_NONE)
-            sMonSummaryScreen->spriteIds[i] = CreateSprite(&gSpriteTemplate_MoveTypes, 0, 0, 2);
+        {
+            // First two arrays dedicated to mon types so they can use lower priority (Long Ability Descriptions)
+            if (i == SPRITE_ARR_ID_MON_TYPE || i == SPRITE_ARR_ID_MON_TYPE + 1)
+                sMonSummaryScreen->spriteIds[i] = CreateSprite(&gSpriteTemplate_MonTypes, 0, 0, 2);
+            else
+                sMonSummaryScreen->spriteIds[i] = CreateSprite(&gSpriteTemplate_MoveTypes, 0, 0, 2);
+        }
 
         SetSpriteInvisibility(i, TRUE);
     }
@@ -4358,24 +4543,24 @@ static void SetMonTypeIcons(void)
     struct PokeSummary *summary = &sMonSummaryScreen->summary;
     if (summary->isEgg)
     {
-        SetTypeSpritePosAndPal(TYPE_MYSTERY, 120, 48, SPRITE_ARR_ID_TYPE);
-        SetSpriteInvisibility(SPRITE_ARR_ID_TYPE + 1, TRUE);
+        SetTypeSpritePosAndPal(TYPE_MYSTERY, 120, 48, SPRITE_ARR_ID_MON_TYPE);
+        SetSpriteInvisibility(SPRITE_ARR_ID_MON_TYPE + 1, TRUE);
     }
     else
     {
-        SetTypeSpritePosAndPal(GetSpeciesType(summary->species, 0), 120, 48, SPRITE_ARR_ID_TYPE);
+        SetTypeSpritePosAndPal(GetSpeciesType(summary->species, 0), 120, 48, SPRITE_ARR_ID_MON_TYPE);
         if (GetSpeciesType(summary->species, 0) != GetSpeciesType(summary->species, 1))
         {
-            SetTypeSpritePosAndPal(GetSpeciesType(summary->species, 1), 160, 48, SPRITE_ARR_ID_TYPE + 1);
-            SetSpriteInvisibility(SPRITE_ARR_ID_TYPE + 1, FALSE);
+            SetTypeSpritePosAndPal(GetSpeciesType(summary->species, 1), 160, 48, SPRITE_ARR_ID_MON_TYPE + 1);
+            SetSpriteInvisibility(SPRITE_ARR_ID_MON_TYPE + 1, FALSE);
         }
         else
         {
-            SetSpriteInvisibility(SPRITE_ARR_ID_TYPE + 1, TRUE);
+            SetSpriteInvisibility(SPRITE_ARR_ID_MON_TYPE + 1, TRUE);
         }
         if (P_SHOW_TERA_TYPE >= GEN_9)
         {
-            SetTypeSpritePosAndPal(summary->teraType, 200, 48, SPRITE_ARR_ID_TYPE + 2);
+            SetTypeSpritePosAndPal(summary->teraType, 200, 48, SPRITE_ARR_ID_MON_TYPE + 2);
         }
     }
 }
@@ -4555,7 +4740,7 @@ static u8 CreateMonSprite(struct Pokemon *unused)
     gSprites[spriteId].data[0] = summary->species2;
     gSprites[spriteId].data[2] = 0;
     gSprites[spriteId].callback = SpriteCB_Pokemon;
-    gSprites[spriteId].oam.priority = 0;
+    gSprites[spriteId].oam.priority = 3;
 
     if (!IsMonSpriteNotFlipped(summary->species2))
         gSprites[spriteId].hFlip = TRUE;
@@ -4629,7 +4814,7 @@ static void CreateMonMarkingsSprite(struct Pokemon *mon)
         StartSpriteAnim(sprite, GetMonData(mon, MON_DATA_MARKINGS));
         sMonSummaryScreen->markingsSprite->x = 60;
         sMonSummaryScreen->markingsSprite->y = 26;
-        sMonSummaryScreen->markingsSprite->oam.priority = 1;
+        sMonSummaryScreen->markingsSprite->oam.priority = 3;
     }
 }
 
@@ -4883,4 +5068,139 @@ static void CB2_ReturnToSummaryScreenFromNamingScreen(void)
 static void CB2_PssChangePokemonNickname(void)
 {
     ChangePokemonNicknameWithCallback(CB2_ReturnToSummaryScreenFromNamingScreen);
+}
+
+// Long Ability Description
+static void ShowAbilityDescription()
+{
+    sMonSummaryScreen->summary.isLADOpen = TRUE;
+    CreateTask(Task_ShowAbilityDescription, 1);
+}
+
+static void Task_ShowAbilityDescription(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    switch (data[0])
+    {
+    case 1:
+        PrintMonAbilityLongDescriptionWindow();
+        break;
+    case 2:
+        PrintMonAbilityLongDescriptionText();
+        break;
+    case 3:
+        DestroyTask(taskId);
+        return;
+    }
+    data[0]++;
+}
+
+
+static void PrintMonAbilityLongDescriptionWindow(void)
+{
+    struct Pokemon *mon = &sMonSummaryScreen->currentMon;
+
+    SetBgAttribute(1, BG_ATTR_PRIORITY, 1);
+    SetBgAttribute(2, BG_ATTR_PRIORITY, 2);
+
+    // Generates the Long Ability Description window on BG1
+    SetBgTilemapBuffer(1, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_COUNT + PSS_EFFECT_ABILITY_LONG_DESC][1]);
+    ScheduleBgCopyTilemapToVram(1);
+    HidePortraitInfoFront();
+    CreateMonAbilityIcon(mon);
+    ShowBg(1);
+    ShowBg(2);
+}
+
+static void PrintMonAbilityLongDescriptionText(void)
+{
+    u8 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_ABILITY_LONG_DESCRIPTION);
+    enum Ability ability = GetAbilityBySpecies(sMonSummaryScreen->summary.species, sMonSummaryScreen->summary.abilityNum);
+
+    PrintTextOnWindow(windowId, gAbilitiesInfo[ability].name, 5, 1, 0, 1);
+    PrintTextOnWindow(windowId, gAbilitiesInfo[ability].longDescription, 5, 17, 0, 0);
+    PutWindowTilemap(windowId);
+
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static void CloseAbilityLongDescription()
+{
+    u8 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_ABILITY_LONG_DESCRIPTION);
+
+    ClearWindowTilemap(windowId);
+
+    if (sMonSummaryScreen->summary.abilityIconSpriteActive)
+    {
+        FreeAndDestroyMonIconSprite(&gSprites[sMonSummaryScreen->summary.abilityIconSpriteId]);
+        sMonSummaryScreen->summary.abilityIconSpriteActive = FALSE;
+    }
+    if (P_SUMMARY_SCREEN_RENAME && sMonSummaryScreen->currPageIndex == PSS_PAGE_INFO)
+        ShowUtilityPrompt(SUMMARY_MODE_NORMAL);
+
+    // Refresh BG1 to remove the Long Ability Description window
+    SetBgTilemapBuffer(1, sMonSummaryScreen->bgTilemapBuffers[PSS_PAGE_BATTLE_MOVES][0]);
+
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
+
+    sMonSummaryScreen->summary.isLADOpen = FALSE;
+}
+
+static void HidePortraitInfoFront()
+{
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES);
+    if (sMonSummaryScreen->summary.ailment != AILMENT_NONE)
+        ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS);
+
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static void HidePortraitInfoBack()
+{
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_DEX_NUMBER_BACK);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_NICKNAME_BACK);
+    ClearWindowTilemap(PSS_LABEL_WINDOW_PORTRAIT_SPECIES_BACK);
+    if (sMonSummaryScreen->summary.ailment != AILMENT_NONE)
+        ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS_BACK);
+
+    ScheduleBgCopyTilemapToVram(2);
+    ScheduleBgCopyTilemapToVram(1);
+}
+
+static void PrintMonAbilityInfoPrompt(void)
+{
+    u8 windowId = AddWindowFromTemplateList(sPageInfoTemplate, PSS_LABEL_WINDOW_PROMPT_ABILITY_INFO);
+
+    if (sMonSummaryScreen->currPageIndex != PSS_PAGE_INFO || sMonSummaryScreen->summary.isEgg)
+    {
+        ClearWindowTilemap(windowId);
+        ScheduleBgCopyTilemapToVram(1);
+        ScheduleBgCopyTilemapToVram(2);
+        return;
+    }
+
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    PutWindowTilemap(windowId);
+    PrintTextOnWindowWithFont(windowId, sText_Ability_Info, 4, 2, 0, 0, FONT_SMALL);
+    ScheduleBgCopyTilemapToVram(1);
+    ScheduleBgCopyTilemapToVram(2);
+}
+
+static u8 CreateMonAbilityIcon(struct Pokemon *unused)
+{
+    struct PokeSummary *summary = &sMonSummaryScreen->summary;
+
+    FreeMonIconPalettes();
+    LoadMonIconPalettePersonality(summary->species2, 0);
+    u8 spriteID = CreateMonIcon(summary->species2, SpriteCB_MonIcon, 127, 34 , 1, summary->pid);
+    gSprites[spriteID].hFlip = TRUE;
+    gSprites[spriteID].oam.priority = 0;
+    summary->abilityIconSpriteId = spriteID;
+    summary->abilityIconSpriteActive = TRUE;
+
+    return spriteID;
 }
