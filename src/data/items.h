@@ -12237,14 +12237,18 @@ const struct ItemInfo gItemsInfo[] =
         .fieldUseFunc = ItemUseOutOfBattle_TMHM,
     },
 
-    [ITEM_TM_TOXIC] =
+    [ITEM_TM_POISON_JAB] =
     {
         .name = ITEM_NAME("TM06"),
-        .price = 3000,
+        .price = 3000,/*
         .description = COMPOUND_STRING(
             "Poisons the foe\n"
             "with a toxin that\n"
-            "gradually worsens."),
+            "gradually worsens."),*/
+        .description = COMPOUND_STRING(
+            "A stabbing attack\n"
+            "that may poison\n"
+            "the foe."),
         .importance = I_REUSABLE_TMS,
         .pocket = POCKET_TM_HM,
         .type = ITEM_USE_PARTY_MENU,

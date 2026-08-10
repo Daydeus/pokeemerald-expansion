@@ -110,11 +110,10 @@ FuchsiaCity_Gym_Text_KogaDefeat::
 	.string "Take the SOULBADGE!$"
 
 FuchsiaCity_Gym_Text_KogaPostBattle::
-	.string "When afflicted by TOXIC, a POKéMON\n"
-	.string "suffers more and more.\p"
-	.string "It suffers worsening damage as the\n"
-	.string "battle wears on!\p"
-	.string "It will surely terrorize foes!$"
+	.string "Never underestimate the power of\n"
+	.string "poison moves.\p"
+	.string "Even when resisted, they may inflict\n"
+	.string "status that will wear you down.$"
 
 FuchsiaCity_Gym_Text_KogaExplainSoulBadge::
 	.string "Now that you have the SOULBADGE,\n"

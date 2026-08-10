@@ -7,7 +7,7 @@
     F(WATER_PULSE) \
     F(CALM_MIND) \
     F(ROAR) \
-    F(TOXIC) \
+    F(POISON_JAB) \
     F(HAIL) \
     F(BULK_UP) \
     F(BULLET_SEED) \
